@@ -1,0 +1,588 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Market Chalein!?</title>
+    <style>
+        :root {
+            --bg-teal: #9be2e5;
+            --notepad-yellow: #fffde8;
+            --accent-orange: #ff9f43;
+            --laser-red: #ff3838;
+        }
+
+        body {
+            font-family: 'Arial Rounded MT Bold', 'Helvetica', sans-serif;
+            background-color: var(--bg-teal);
+            margin: 0;
+            padding: 0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            user-select: none;
+            overflow: hidden;
+        }
+
+        /* Start Screen Overlay */
+        #start-screen {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.4);
+            z-index: 9999;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            border-radius: 16px;
+        }
+        .start-btn {
+            background: #2ecc71;
+            color: white;
+            border: none;
+            padding: 20px 50px;
+            font-size: 1.8rem;
+            border-radius: 50px;
+            cursor: pointer;
+            font-weight: bold;
+            box-shadow: 0 10px 20px rgba(0,0,0,0.2);
+            transition: transform 0.1s;
+        }
+        .start-btn:active {
+            transform: scale(0.95);
+        }
+
+        #game-canvas {
+            width: 850px;
+            height: 480px;
+            background-color: #ffffff;
+            border-radius: 16px;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.15);
+            display: flex;
+            position: relative;
+            overflow: hidden;
+        }
+
+        /* Notebook List Layout */
+        #notepad {
+            width: 250px;
+            background-color: var(--notepad-yellow);
+            border-right: 4px dashed #fbd14b;
+            padding: 35px 25px;
+            box-sizing: border-box;
+            display: flex;
+            flex-direction: column;
+        }
+
+        #notepad-title {
+            font-size: 1.6rem;
+            color: #d35400;
+            font-weight: bold;
+            margin-bottom: 25px;
+            border-bottom: 3px solid #fbd14b;
+            padding-bottom: 5px;
+        }
+
+        .item-row {
+            font-size: 1.25rem;
+            margin: 12px 0;
+            display: flex;
+            align-items: center;
+            color: #57606f;
+            font-weight: bold;
+            transition: color 0.3s;
+        }
+        .item-row.active-target {
+            color: #e67e22;
+            transform: scale(1.02);
+        }
+        .item-row.checked {
+            color: #ced6e0;
+            text-decoration: line-through;
+        }
+
+        .check-box {
+            width: 22px;
+            height: 22px;
+            border: 2px solid #a4b0be;
+            border-radius: 6px;
+            margin-right: 15px;
+            background: white;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .item-row.checked .check-box {
+            background-color: #2ecc71;
+            border-color: #2ecc71;
+        }
+        .item-row.checked .check-box::after {
+            content: "✓";
+            color: white;
+            font-size: 0.95rem;
+        }
+
+        /* Right Side Viewport */
+        #stage {
+            flex-grow: 1;
+            background-color: #f6f8fb;
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            padding: 20px;
+            box-sizing: border-box;
+        }
+
+        /* Shelves Area showing multiple options */
+        #shelf-display-zone {
+            height: 220px;
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 15px;
+            align-content: center;
+            padding: 10px;
+        }
+
+        .presentation-card {
+            background: white;
+            border: 4px solid #f1f2f6;
+            border-radius: 20px;
+            height: 130px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            font-size: 4rem; /* Slightly larger emoji size since text is removed */
+            box-shadow: 0 8px 15px rgba(0,0,0,0.03);
+            cursor: pointer;
+            transition: transform 0.1s, border-color 0.2s;
+        }
+        .presentation-card:hover {
+            border-color: #fbd14b;
+            transform: translateY(-2px);
+        }
+
+        /* Basket Container */
+        #basket-base {
+            width: 100%;
+            height: 120px;
+            background: linear-gradient(to top, #ff7f50, #ff9f43);
+            border-radius: 15px;
+            border-bottom: 6px solid #e67e22;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 3rem;
+            gap: 12px;
+            position: relative;
+        }
+
+        /* Flying Animation */
+        .flying-emoji {
+            position: fixed;
+            z-index: 999;
+            font-size: 4rem;
+            pointer-events: none;
+            animation: videoArcFlight 0.6s cubic-bezier(0.25, 0.46, 0.45, 0.94) forwards;
+        }
+
+        @keyframes videoArcFlight {
+            0% { transform: translate(0, 0) scale(1); }
+            50% { transform: translate(calc(var(--tx) / 2), calc(var(--ty) - 120px)) scale(1.3); }
+            100% { transform: translate(var(--tx), var(--ty)) scale(0.5); opacity: 0; }
+        }
+
+        /* Phase 2: Checkout Billing Scene */
+        #checkout-view {
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            width: 100%;
+            height: 100%;
+            gap: 40px;
+        }
+
+        #scanner-housing {
+            width: 220px;
+            height: 140px;
+            background-color: #2f3542;
+            border: 4px solid #747d8c;
+            border-radius: 12px;
+            position: relative;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.2s ease;
+        }
+        #scanner-housing.drag-over {
+            border-color: #fbd14b;
+            background-color: #3f4756;
+            transform: scale(1.05);
+        }
+
+        #red-laser {
+            position: absolute;
+            width: 100%;
+            height: 4px;
+            background-color: var(--laser-red);
+            box-shadow: 0 0 12px var(--laser-red);
+            top: 50%;
+            animation: moveLaser 1s infinite alternate ease-in-out;
+            pointer-events: none;
+        }
+
+        @keyframes moveLaser {
+            from { top: 15%; }
+            to { top: 85%; }
+        }
+
+        #conveyor {
+            background-color: #dfe4ea;
+            width: 80%;
+            padding: 20px;
+            border-radius: 12px;
+            display: flex;
+            justify-content: center;
+            border-bottom: 5px solid #a4b0be;
+            min-height: 80px;
+            align-items: center;
+        }
+
+        .scan-target {
+            font-size: 4.5rem;
+            cursor: grab;
+            transition: transform 0.2s;
+        }
+        .scan-target:active {
+            cursor: grabbing;
+        }
+
+        /* Complete Screen Overlay */
+        #complete-card {
+            display: none;
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background-color: #2ecc71;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            z-index: 500;
+        }
+        #complete-card h1 { font-size: 3.5rem; margin: 0; }
+    </style>
+</head>
+<body>
+
+    <div id="game-canvas">
+        <div id="start-screen">
+            <button class="start-btn" onclick="startGame()">▶ Start Game</button>
+        </div>
+
+        <div id="notepad">
+            <div id="notepad-title">Samaan ki List</div>
+            <div id="list-rows-target"></div>
+        </div>
+
+        <div id="stage">
+            <div id="shelf-display-zone"></div>
+            <div id="basket-base">🛒</div>
+
+            <div id="checkout-view">
+                <div id="scanner-housing"><div id="red-laser"></div></div>
+                <div id="conveyor"></div>
+            </div>
+        </div>
+
+        <div id="complete-card">
+            <h1>Shabash! 🎉</h1>
+            <p style="font-size: 1.3rem;">Shopping and Scanning complete!</p>
+            <button class="start-btn" style="background: white; color: #2ecc71; margin-top: 15px;" onclick="location.reload()">Play Again</button>
+        </div>
+    </div>
+
+    <script>
+        const masterGroceries = [
+    { 
+        id: 'bakery', 
+        name: 'Bakery Item', 
+        items: [
+            {id:'bread', name:'Double Roti', emoji:'🍞'},
+            {id:'cake', name:'Cake', emoji:'🍰'},
+            {id:'cookie', name:'Biscuit', emoji:'🍪'},
+            {id:'croissant', name:'Bun', emoji:'🥐'}
+        ] 
+    },
+    { 
+        id: 'veggies', 
+        name: 'Sabzi', 
+        items: [
+            {id:'cucumber', name:'Kheera', emoji:'🥒'}, 
+            {id:'carrot', name:'Gajar', emoji:'🥕'}, 
+            {id:'tomato', name:'Tamatar', emoji:'🍅'},
+            {id:'potato', name:'Aloo', emoji:'🥔'},
+            {id:'onion', name:'Pyaaz', emoji:'🧅'},
+            {id:'corn', name:'Makai', emoji:'🌽'}
+        ] 
+    },
+    { 
+        id: 'fruits', 
+        name: 'Phal', 
+        items: [
+            {id:'apple', name:'Saib', emoji:'🍎'},
+            {id:'banana', name:'Kela', emoji:'🍌'},
+            {id:'mango', name:'Aam', emoji:'🥭'},
+            {id:'strawberry', name:'Strawberry', emoji:'🍓'},
+            {id:'grapes', name:'Angoor', emoji:'🍇'}
+        ] 
+    },
+    { 
+        id: 'dairy', 
+        name: 'Dairy', 
+        items: [
+            {id:'milk', name:'Doodh', emoji:'🥛'},
+            {id:'cheese', name:'Cheese', emoji:'🧀'},
+            {id:'butter', name:'Butter', emoji:'🧈'},
+            {id:'egg', name:'Anday', emoji:'🥚'}
+        ] 
+    }
+];
+
+        const allPossibleItems = masterGroceries.flatMap(cat => cat.items);
+
+        let activeShoppingList = [];
+        let currentStep = 0;
+        let scanIndex = 0;
+        let audioCtx = null;
+
+        function initAudio() {
+            if (!audioCtx) {
+                audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            }
+        }
+
+        function playSoundEffect(type) {
+            initAudio();
+            if (!audioCtx) return;
+
+            const now = audioCtx.currentTime;
+            
+            if (type === 'select') {
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(587.33, now); 
+                osc.frequency.setValueAtTime(880, now + 0.08); 
+                gain.gain.setValueAtTime(0.1, now);
+                gain.gain.exponentialRampToValueAtTime(0.01, now + 0.25);
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.start(now);
+                osc.stop(now + 0.25);
+            } 
+            else if (type === 'scan') {
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(1350, now);
+                gain.gain.setValueAtTime(0.12, now);
+                gain.gain.exponentialRampToValueAtTime(0.01, now + 0.08);
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.start(now);
+                osc.stop(now + 0.08);
+            } 
+            else if (type === 'victory') {
+                const notes = [523.25, 659.25, 783.99, 1046.50]; 
+                notes.forEach((freq, idx) => {
+                    const osc = audioCtx.createOscillator();
+                    const gain = audioCtx.createGain();
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(freq, now + (idx * 0.06));
+                    gain.gain.setValueAtTime(0.08, now + (idx * 0.06));
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.6);
+                    osc.connect(gain);
+                    gain.connect(audioCtx.destination);
+                    osc.start(now + (idx * 0.06));
+                    osc.stop(now + 0.6);
+                });
+            }
+        }
+
+        function startGame() {
+            initAudio();
+            document.getElementById('start-screen').style.display = 'none';
+            initGameEngine();
+            setupDragAndDropScanner();
+        }
+
+        function initGameEngine() {
+            currentStep = 0;
+            scanIndex = 0;
+
+            activeShoppingList = [...allPossibleItems].sort(() => 0.5 - Math.random()).slice(0, 3);
+
+            const container = document.getElementById('list-rows-target');
+            container.innerHTML = '';
+            activeShoppingList.forEach((item, idx) => {
+                const div = document.createElement('div');
+                div.className = `item-row ${idx === 0 ? 'active-target' : ''}`;
+                div.id = `row-item-${idx}`;
+                div.innerHTML = `<div class="check-box"></div><span>${item.name}</span>`;
+                container.appendChild(div);
+            });
+
+            populateShelfOptions();
+        }
+
+        function populateShelfOptions() {
+            const shelfZone = document.getElementById('shelf-display-zone');
+            shelfZone.innerHTML = '';
+
+            if (currentStep < activeShoppingList.length) {
+                const requiredItem = activeShoppingList[currentStep];
+
+                let choices = [requiredItem];
+                let pool = allPossibleItems.filter(i => i.id !== requiredItem.id);
+                pool.sort(() => 0.5 - Math.random());
+                choices.push(pool[0], pool[1]);
+                choices.sort(() => 0.5 - Math.random());
+
+                choices.forEach(item => {
+                    const card = document.createElement('div');
+                    card.className = 'presentation-card';
+                    card.innerHTML = `${item.emoji}`; // Removed the text label string injection line here
+                    card.onclick = () => handleShelfSelection(card, item);
+                    shelfZone.appendChild(card);
+                });
+            } else {
+                setTimeout(switchCheckoutView, 600);
+            }
+        }
+
+        function handleShelfSelection(cardElement, selectedItem) {
+            const requiredItem = activeShoppingList[currentStep];
+
+            if (selectedItem.id === requiredItem.id) {
+                document.querySelectorAll('.presentation-card').forEach(el => el.style.pointerEvents = 'none');
+                
+                playSoundEffect('select');
+
+                const cardRect = cardElement.getBoundingClientRect();
+                const basketRect = document.getElementById('basket-base').getBoundingClientRect();
+
+                const flyingClone = document.createElement('div');
+                flyingClone.className = 'flying-emoji';
+                flyingClone.innerText = selectedItem.emoji;
+                flyingClone.style.left = `${cardRect.left}px`;
+                flyingClone.style.top = `${cardRect.top}px`;
+
+                const targetX = (basketRect.left + basketRect.width / 2) - cardRect.left - 30;
+                const targetY = basketRect.top - cardRect.top;
+
+                flyingClone.style.setProperty('--tx', `${targetX}px`);
+                flyingClone.style.setProperty('--ty', `${targetY}px`);
+                document.body.appendChild(flyingClone);
+
+                cardElement.style.visibility = 'hidden';
+
+                setTimeout(() => {
+                    flyingClone.remove();
+                    document.getElementById('basket-base').innerHTML += ` ${selectedItem.emoji}`;
+                    
+                    const finishedRow = document.getElementById(`row-item-${currentStep}`);
+                    finishedRow.className = 'item-row checked';
+
+                    currentStep++;
+                    
+                    if (currentStep < activeShoppingList.length) {
+                        document.getElementById(`row-item-${currentStep}`).classList.add('active-target');
+                    }
+
+                    populateShelfOptions();
+                }, 600);
+            } else {
+                cardElement.style.borderColor = '#ff7675';
+                cardElement.style.transform = 'translateX(6px)';
+                setTimeout(() => {
+                    cardElement.style.borderColor = '#f1f2f6';
+                    cardElement.style.transform = 'none';
+                }, 150);
+            }
+        }
+
+        function switchCheckoutView() {
+            document.getElementById('shelf-display-zone').style.display = 'none';
+            document.getElementById('basket-base').style.display = 'none';
+            document.getElementById('checkout-view').style.display = 'flex';
+            
+            renderCheckoutBeltItem();
+        }
+
+        function renderCheckoutBeltItem() {
+            const belt = document.getElementById('conveyor');
+            belt.innerHTML = '';
+
+            if (scanIndex < activeShoppingList.length) {
+                const item = activeShoppingList[scanIndex];
+                const node = document.createElement('div');
+                node.className = 'scan-target';
+                node.innerText = item.emoji;
+                
+                node.setAttribute('draggable', 'true');
+                node.addEventListener('dragstart', (e) => {
+                    e.dataTransfer.setData('text/plain', item.id);
+                });
+
+                belt.appendChild(node);
+            } else {
+                playSoundEffect('victory');
+                document.getElementById('complete-card').style.display = 'flex';
+            }
+        }
+
+        function setupDragAndDropScanner() {
+            const scannerUnit = document.getElementById('scanner-housing');
+
+            scannerUnit.addEventListener('dragover', (e) => {
+                e.preventDefault();
+                scannerUnit.classList.add('drag-over');
+            });
+
+            scannerUnit.addEventListener('dragleave', () => {
+                scannerUnit.classList.remove('drag-over');
+            });
+
+            scannerUnit.addEventListener('drop', (e) => {
+                e.preventDefault();
+                scannerUnit.classList.remove('drag-over');
+                
+                const activeBeltItem = document.querySelector('.scan-target');
+                if (activeBeltItem) {
+                    animateScanningProcess(activeBeltItem);
+                }
+            });
+        }
+
+        function animateScanningProcess(itemNode) {
+            itemNode.setAttribute('draggable', 'false');
+            playSoundEffect('scan');
+
+            const unit = document.getElementById('scanner-housing');
+            unit.style.borderColor = '#2ecc71';
+
+            itemNode.style.transform = 'translateY(-140px) scale(0)';
+            itemNode.style.transition = 'all 0.35s ease-in';
+
+            setTimeout(() => {
+                unit.style.borderColor = '#747d8c';
+                scanIndex++;
+                renderCheckoutBeltItem();
+            }, 350);
+        }
+    </script>
+</body>
+</html>
